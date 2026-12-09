@@ -428,43 +428,51 @@ export class ${tokens.pascalName}Aggregate extends EventSourcedAggregateRoot {
 
 export function renderEventSubscriberTemplate(tokens: NameTokens): string {
   return `import { Service } from "@xtaskjs/core";
-import { EventSourceSubscriber, IEventSourceSubscriber } from "@xtaskjs/event-source";
+import { EventSourceSubscriber, type IEventSourceSubscriber } from "@xtaskjs/event-source";
 import { ${tokens.pascalName}CreatedEvent } from "./${tokens.kebabName}.aggregate";
 
 @Service()
 @EventSourceSubscriber(${tokens.pascalName}CreatedEvent)
 export class ${tokens.pascalName}Subscriber implements IEventSourceSubscriber<${tokens.pascalName}CreatedEvent> {
-  handle(event: ${tokens.pascalName}CreatedEvent) {
-    return {
-      handled: true,
-      id: event.id,
-      name: event.name,
-    };
+  handle(_event: ${tokens.pascalName}CreatedEvent): void {
+    // Update a projection or run the application-specific side effect here.
   }
 }
 `;
 }
 
 export function renderThrottleGuardTemplate(tokens: NameTokens): string {
-  return `import { GuardLike, RouteExecutionContext } from "@xtaskjs/common";
-import { InjectThrottlerService, ThrottlerService } from "@xtaskjs/throttler";
-import { Service } from "@xtaskjs/core";
+  return `import type { RouteExecutionContext } from "@xtaskjs/common";
+import { HttpError, Service } from "@xtaskjs/core";
+import { getThrottlerConfiguration, InjectThrottlerService, ThrottlerService } from "@xtaskjs/throttler";
 
 @Service()
-export class ${tokens.pascalName}ThrottleGuard implements GuardLike {
+export class ${tokens.pascalName}ThrottleGuard {
   constructor(
     @InjectThrottlerService()
     private readonly throttler: ThrottlerService,
   ) {}
 
   async canActivate(context: RouteExecutionContext) {
-    const request = context.request as { ip?: string } | undefined;
-    const key = [${JSON.stringify(tokens.kebabName)}, request?.ip || "unknown"].join(":");
+    const { keyGenerator, limit, ttlMs, errorMessage, skipIf } = getThrottlerConfiguration();
+    const keyContext = { request: context.request, method: context.method, path: context.path };
 
-    await this.throttler.consume(key, {
-      limit: 10,
-      ttl: "1m",
-    });
+    if (await skipIf?.(keyContext)) {
+      return true;
+    }
+
+    const identity = await keyGenerator(keyContext);
+    const key = [${JSON.stringify(tokens.kebabName)}, identity].join(":");
+    const result = await this.throttler.check(key, limit, ttlMs);
+
+    if (!result.allowed) {
+      throw new HttpError(429, errorMessage, {
+        message: errorMessage,
+        limit: result.limit,
+        ttlMs: result.ttlMs,
+        resetAt: result.resetAt,
+      });
+    }
 
     return true;
   }

@@ -596,6 +596,7 @@ test("event-source generators emit aggregate and subscriber scaffolds", async ()
 
     assert.match(subscriber, /@EventSourceSubscriber\(UsersCreatedEvent\)/);
     assert.match(subscriber, /implements IEventSourceSubscriber<UsersCreatedEvent>/);
+    assert.match(subscriber, /handle\(_event: UsersCreatedEvent\): void/);
     assert.match(subscriber, /from "\.\/users\.aggregate"/);
   });
 });
@@ -608,10 +609,13 @@ test("throttle-guard generator emits throttler guard scaffold", async () => {
 
     const guard = await readUtf8(join(sandbox, "api.throttle-guard.ts"));
 
-    assert.match(guard, /class ApiThrottleGuard implements GuardLike/);
+    assert.match(guard, /class ApiThrottleGuard/);
     assert.match(guard, /@InjectThrottlerService\(\)/);
-    assert.match(guard, /this\.throttler\.consume\(key, \{/);
-    assert.match(guard, /ttl: "1m"/);
+    assert.match(guard, /await skipIf\?\.\(keyContext\)/);
+    assert.match(guard, /await keyGenerator\(keyContext\)/);
+    assert.match(guard, /this\.throttler\.check\(key, limit, ttlMs\)/);
+    assert.match(guard, /throw new HttpError\(429, errorMessage,/);
+    assert.doesNotMatch(guard, /request\??\.ip|\.consume\(/);
   });
 });
 
