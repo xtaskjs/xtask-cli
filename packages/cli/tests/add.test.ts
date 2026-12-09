@@ -77,6 +77,15 @@ test("buildInstallArguments uses add for pnpm yarn and bun", () => {
   assert.deepEqual(buildInstallArguments("bun", ["@xtaskjs/cache"]), ["add", "@xtaskjs/cache"]);
 });
 
+test("pnpm workspace root installs are explicit and cannot affect other managers", () => {
+  assert.deepEqual(buildInstallArguments("pnpm", ["@xtaskjs/throttler"], true), [
+    "add",
+    "--workspace-root",
+    "@xtaskjs/throttler",
+  ]);
+  assert.throws(() => buildInstallArguments("npm", ["@xtaskjs/throttler"], true), InvalidArgumentError);
+});
+
 test("resolveLatestModuleVersions returns published versions", async () => {
   const fetchMock: typeof fetch = () => {
     return Promise.resolve(new Response(JSON.stringify({ version: "1.2.3" }), {

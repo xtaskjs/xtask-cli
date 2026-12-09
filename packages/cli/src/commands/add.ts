@@ -43,6 +43,7 @@ interface AddOptions {
   all?: boolean;
   list?: boolean;
   packageManager?: PackageManager;
+  workspaceRoot?: boolean;
 }
 
 export function addCommand(): Command {
@@ -51,6 +52,7 @@ export function addCommand(): Command {
     .argument("[modules...]", "Module names (for example: cache queues socket-io)")
     .option("--all", "Install all official @xtaskjs modules", false)
     .option("--list", "List official @xtaskjs modules with latest published versions", false)
+    .option("-w, --workspace-root", "With pnpm, install into the workspace root explicitly", false)
     .option(
       "--package-manager <manager>",
       "Package manager used to install modules (npm, pnpm, yarn, bun)",
@@ -66,7 +68,7 @@ export function addCommand(): Command {
 
       const packageManager = parsePackageManager(options.packageManager ?? "pnpm");
       const modules = resolveModules(rawModules, Boolean(options.all));
-      const args = buildInstallArguments(packageManager, modules);
+      const args = buildInstallArguments(packageManager, modules, options.workspaceRoot);
 
       await runCommand(packageManager, args, { cwd: process.cwd() });
       console.log(`Installed modules: ${modules.join(", ")}`);
@@ -110,12 +112,20 @@ export function resolveModules(rawModules: string[], installAll: boolean): strin
   return Array.from(new Set(resolved));
 }
 
-export function buildInstallArguments(manager: PackageManager, modules: string[]): string[] {
+export function buildInstallArguments(
+  manager: PackageManager,
+  modules: string[],
+  workspaceRoot = false,
+): string[] {
+  if (workspaceRoot && manager !== "pnpm") {
+    throw new InvalidArgumentError("--workspace-root is only supported with pnpm");
+  }
+
   switch (manager) {
     case "npm":
       return ["install", ...modules];
     case "pnpm":
-      return ["add", ...modules];
+      return workspaceRoot ? ["add", "--workspace-root", ...modules] : ["add", ...modules];
     case "yarn":
       return ["add", ...modules];
     case "bun":

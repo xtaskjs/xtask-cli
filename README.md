@@ -205,6 +205,15 @@ pnpm --filter @xtaskjs/cli start -- generate throttle-guard api
 pnpm --filter @xtaskjs/cli start -- generate throttle-config api
 ```
 
+The generated guard targets `@xtaskjs/throttler` 2. Run `xtask add throttler` if needed (or `xtask add throttler --workspace-root` from the generated pnpm starter).
+Call the generated configuration function before bootstrapping the app. Prefer
+the built-in `@Throttle` decorator for ordinary routes. For a custom pipeline,
+pass a guard instance (with its injected throttler), not its class, wherever a
+`GuardLike` is expected. The generated guard uses the configured limit, TTL, skip
+condition, and key generator, which defaults to the normalized client identity supplied by Core.
+Only the HTTP adapter should decide whether a proxy is trusted.
+
+
 Generate a module and wire a guard into its controller:
 
 ```bash
@@ -295,6 +304,14 @@ Use a different package manager for module installation:
 
 ```bash
 pnpm --filter @xtaskjs/cli start -- add typeorm cqrs --package-manager pnpm
+```
+
+For the generated pnpm starter, pass `--workspace-root` when you intend to
+install modules in the root project. This explicit opt-in also works in monorepos;
+ordinary installs continue to target the current package.
+
+```bash
+xtask add throttler --workspace-root
 ```
 
 List the official modules with their latest published npm version:
